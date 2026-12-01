@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>MY PLANNER</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="플래너">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0e1410;
+    --card: #1c2620;
+    --card2: #222e27;
+    --gold: #d4831a;
+    --gold-light: #f0a030;
+    --gold-dim: #8a5510;
+    --teal: #2dd4bf;
+    --text: #e8ead6;
+    --text-dim: #7a8a78;
+    --border: #2a3828;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top) 0 60px;
+  }
+
+  .header { padding: 28px 20px 16px; }
+  .header .label { font-family: monospace; font-size: 11px; letter-spacing: 4px; color: var(--teal); margin-bottom: 4px; font-weight: 700; }
+  .header .title { font-size: 32px; font-weight: 900; line-height: 1.1; }
+  .header .date { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+  .calendar-wrap { padding: 0 12px; margin-bottom: 20px; display: flex; align-items: center; gap: 4px; }
+  .cal-arrow { background: none; border: none; color: var(--text-dim); font-size: 22px; padding: 8px 6px; cursor: pointer; flex-shrink: 0; }
+  .cal-days { display: flex; gap: 6px; flex: 1; justify-content: space-between; }
+  .cal-day {
+    flex: 1; min-width: 0; height: 62px; background: var(--card); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; border: 2px solid transparent; transition: all 0.2s; position: relative;
+  }
+  .cal-day .dow { font-size: 11px; color: var(--text-dim); }
+  .cal-day .num { font-size: 19px; font-weight: 700; }
+  .cal-day .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); position: absolute; bottom: 6px; }
+  .cal-day.today { border-color: var(--teal); background: #1a2820; }
+  .cal-day.today .num { color: var(--teal); }
+  .cal-day.selected { border-color: var(--gold); background: #251e0f; }
+  .cal-day.selected .num { color: var(--gold-light); }
+
+  .category-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px; margin-bottom: 20px; }
+  .cat-tab {
+    background: var(--card); border: 2px solid var(--border); border-radius: 14px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;
+  }
+  .cat-tab.active { border-color: var(--gold); background: #251e0f; }
+  .cat-icon { font-size: 20px; }
+  .cat-name { font-size: 14px; font-weight: 700; }
+  .cat-tab.active .cat-name { color: var(--gold-light); }
+  .cat-count { font-size: 11px; color: var(--text-dim); }
+
+  .content-area { padding: 0 16px; }
+
+  .progress-card { background: var(--card); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .progress-header { display: flex; justify-content: space-between; align-items: center; }
+  .progress-label { font-size: 14px; font-weight: 500; color: var(--gold-light); }
+  .progress-count { font-size: 13px; color: var(--gold-light); font-weight: 700; }
+  .progress-bar { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); border-radius: 99px; transition: width 0.4s ease; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .task-item, .meal-item { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; animation: fadeIn 0.25s ease; }
+  .task-check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--gold); background: none; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .task-check.done { background: var(--gold); }
+  .task-check.done::after { content: '✓'; color: #fff; font-size: 13px; font-weight: 700; }
+  .task-text { flex: 1; font-size: 15px; word-break: break-all; }
+  .task-text.done { text-decoration: line-through; color: var(--text-dim); }
+  .del-btn { background: none; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer; padding: 6px; }
+
+  .meal-time-badge { background: var(--card2); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--gold); flex-shrink: 0; min-width: 40px; text-align: center; }
+  .meal-name { flex: 1; font-size: 15px; word-break: break-all; }
+
+  .add-row { background: var(--card); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .add-row input[type=text] { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 15px; font-family: inherit; }
+  .add-row input::placeholder { color: var(--text-dim); }
+  .meal-time-select { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; color: var(--gold); font-size: 12px; font-weight: 700; padding: 6px; outline: none; flex-shrink: 0; }
+  .add-btn { width: 36px; height: 36px; background: var(--gold); border: none; border-radius: 10px; color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .add-btn:active { transform: scale(0.9); }
+
+  .empty-state { text-align: center; padding: 30px 0; color: var(--text-dim); font-size: 13px; }
+  .e-icon { font-size: 32px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="label">MY PLANNER</div>
+  <div class="title">오늘 📋</div>
+  <div class="date" id="todayDate"></div>
+</div>
+
+<div class="calendar-wrap">
+  <button class="cal-arrow" onclick="shiftWeek(-1)">‹</button>
+  <div class="cal-days" id="calDays"></div>
+  <button class="cal-arrow" onclick="shiftWeek(1)">›</button>
+</div>
+
+<div class="category-tabs" id="catTabs"></div>
+<div class="content-area" id="contentArea"></div>
+
+<script>
+const CATEGORIES = [
+  { id: 'study',    name: '아이 공부', icon: '📚', type: 'task' },
+  { id: 'exercise', name: '내 운동',   icon: '💪', type: 'task' },
+  { id: 'todo',     name: '할 일',     icon: '✅', type: 'task' },
+  { id: 'meal',     name: '식사 메뉴', icon: '🍽️', type: 'meal' },
+];
+const MEAL_TIMES = ['아침', '점심', '저녁', '간식'];
+const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+let state = loadState();
+let selectedDate = toDateKey(new Date());
+let selectedCat = 'study';
+let calOffset = 0;
+
+function loadState() { try { return JSON.parse(localStorage.getItem('plannerState') || '{}'); } catch { return {}; } }
+function saveState() { try { localStorage.setItem('plannerState', JSON.stringify(state)); } catch {} }
+function toDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function getItems(date, catId) { return (state[date] && state[date][catId]) || []; }
+function setItems(date, catId, items) { if (!state[date]) state[date] = {}; state[date][catId] = items; saveState(); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function renderDate() {
+  const d = new Date();
+  document.getElementById('todayDate').textContent = `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAYS[d.getDay()]}요일`;
+}
+
+function renderCalendar() {
+  const wrap = document.getElementById('calDays');
+  wrap.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const base = new Date(today);
+  base.setDate(base.getDate() + calOffset * 7 - 3);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(base); d.setDate(d.getDate() + i);
+    const key = toDateKey(d);
+    const hasDot = state[key] && Object.values(state[key]).some(a => a.length > 0);
+    const el = document.createElement('div');
+    el.className = 'cal-day' + (key === toDateKey(today) ? ' today' : '') + (key === selectedDate ? ' selected' : '');
+    el.innerHTML = `<span class="dow">${DAYS[d.getDay()]}</span><span class="num">${d.getDate()}</span>${hasDot ? '<span class="dot"></span>' : ''}`;
+    el.onclick = () => { selectedDate = key; renderAll(); };
+    wrap.appendChild(el);
+  }
+}
+function shiftWeek(dir) { calOffset += dir; renderCalendar(); }
+
+function renderTabs() {
+  const wrap = document.getElementById('catTabs');
+  wrap.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const el = document.createElement('div');
+    el.className = 'cat-tab' + (selectedCat === cat.id ? ' active' : '');
+    el.innerHTML = `<span class="cat-icon">${cat.icon}</span><div><div class="cat-name">${cat.name}</div><div class="cat-count">${getItems(selectedDate, cat.id).length}개</div></div>`;
+    el.onclick = () => { selectedCat = cat.id; renderTabs(); renderContent(); };
+    wrap.appendChild(el);
+  });
+}
+
+function renderContent() {
+  const cat = CATEGORIES.find(c => c.id === selectedCat);
+  const area = document.getElementById('contentArea');
+  area.innerHTML = '';
+  if (cat.type === 'task') renderTasks(cat, area); else renderMeals(cat, area);
+}
+
+function renderTasks(cat, area) {
+  const items = getItems(selectedDate, cat.id);
+  const done = items.filter(x => x.done).length;
+  const pct = items.length ? done / items.length * 100 : 0;
+  area.insertAdjacentHTML('beforeend', `
+    <div class="progress-card">
+      <div class="progress-header"><span class="progress-label">${cat.icon} ${cat.name} 진행률</span><span class="progress-count">${done}/${items.length}</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </div>`);
+  if (!items.length) area.insertAdjacentHTML('beforeend', `<div class="empty-state"><div class="e-icon">${cat.icon}</div>아직 할 일이 없어요</div>`);
+  items.forEach((item, idx) => {
+    area.insertAdjacentHTML('beforeend', `
+      <div class="task-item">
+        <button class="task-check ${item.done ? 'done' : ''}" onclick="toggleTask('${cat.id}',${idx})"></button>
+        <span class="task-text ${item.done ? 'done' : ''}">${esc(item.text)}</span>
+        <button class="del-btn" onclick="deleteItem('${cat.id}',${idx})">✕</button>
+      </div>`);
+  });
+  area.insertAdjacentHTML('beforeend', `
+    <div class="add-row">
+      <span>${cat.icon}</span>
+      <input type="text" id="taskInput" placeholder="${cat.name} 할 일 입력..." onkeydown="if(event.key==='Enter')addTask('${cat.id}')">
+      <button class="add-btn" onclick="addTask('${cat.id}')">+</button>
+    </div>`);
+}
+
+function renderMeals(cat, area) {
+  const items = getItems(selectedDate, cat.id);
+  area.insertAdjacentHTML('beforeend', `
+    <div class="progress-card">
+      <div class="progress-header"><span class="progress-label">${cat.icon} ${cat.name}</span><span class="progress-count">총 ${items.length}끼</span></div>
+    </div>`);
+  if (!items.length) area.insertAdjacentHTML('beforeend', `<div class="empty-state"><div class="e-icon">🍽️</div>식사 메뉴를 추가해보세요</div>`);
+  items.forEach((item, idx) => {
+    area.insertAdjacentHTML('beforeend', `
+      <div class="meal-item">
+        <span class="meal-time-badge">${esc(item.time)}</span>
+        <span class="meal-name">${esc(item.name)}</span>
+        <button class="del-btn" onclick="deleteItem('meal',${idx})">✕</button>
+      </div>`);
+  });
+  area.insertAdjacentHTML('beforeend', `
+    <div class="add-row">
+      <select class="meal-time-select" id="mealTime">${MEAL_TIMES.map(t => `<option>${t}</option>`).join('')}</select>
+      <input type="text" id="mealInput" placeholder="메뉴 입력..." onkeydown="if(event.key==='Enter')addMeal()">
+      <button class="add-btn" onclick="addMeal()">+</button>
+    </div>`);
+}
+
+function toggleTask(catId, idx) {
+  const items = getItems(selectedDate, catId);
+  items[idx].done = !items[idx].done;
+  setItems(selectedDate, catId, items);
+  renderAll();
+}
+function deleteItem(catId, idx) {
+  const items = getItems(selectedDate, catId);
+  items.splice(idx, 1);
+  setItems(selectedDate, catId, items);
+  renderAll();
+}
+function addTask(catId) {
+  const input = document.getElementById('taskInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const items = getItems(selectedDate, catId);
+  items.push({ text, done: false });
+  setItems(selectedDate, catId, items);
+  renderAll();
+  const el = document.getElementById('taskInput'); if (el) el.focus();
+}
+function addMeal() {
+  const input = document.getElementById('mealInput');
+  const time = document.getElementById('mealTime').value;
+  const name = input.value.trim();
+  if (!name) return;
+  const items = getItems(selectedDate, 'meal');
+  items.push({ name, time });
+  setItems(selectedDate, 'meal', items);
+  renderAll();
+  const el = document.getElementById('mealInput'); if (el) el.focus();
+}
+
+function renderAll() { renderCalendar(); renderTabs(); renderContent(); }
+
+renderDate();
+renderAll();
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
